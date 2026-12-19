@@ -330,3 +330,56 @@ button:focus-visible,a:focus-visible,select:focus-visible{
 @media(max-width:500px){
   footer .install-hint{order:3;flex-basis:100%;max-width:none}
 }
+.review-section{border:0;border-radius:22px;background:linear-gradient(135deg,#fff0d6,#fff2eb 53%,#f1eaff)}
+.review-card{
+  max-width:760px;
+  padding:clamp(18px,4vw,30px);
+  border:1px solid #e6d9ee;
+  border-radius:16px;
+  background:#fffefd;
+  box-shadow:0 12px 30px #4c326b12;
+}
+.review-prompt{margin:0 0 16px;color:#292443;font:700 19px Manrope,sans-serif}
+.review-form,.recall-form{display:flex;flex-wrap:wrap;gap:9px}
+.review-form input,.recall-form input{
+  flex:1 1 240px;
+  min-width:0;
+  min-height:45px;
+  padding:11px 13px;
+  border:1px solid #cfc2dd;
+  border-radius:8px;
+  background:#fff;
+  color:#292443;
+  font:inherit;
+  font-size:14px;
+}
+.review-form input:focus-visible,.recall-form input:focus-visible{outline:3px solid #e95162;outline-offset:2px}
+.review-check{padding:10px 14px;border:0;border-radius:8px;background:#5935b8;color:#fff}
+.review-reveal{margin-top:13px;text-decoration:underline;text-underline-offset:3px}
+.review-answer{margin:15px 0 5px;color:#5030a8;font-size:23px;font-weight:700}
+.review-english{margin:0;color:#554e68;font-size:13px}
+.review-card .feedback{min-height:0;margin:13px 0}
+.review-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.review-actions .primary-button{padding:11px 14px}
+.review-empty{margin:0;color:#554e68;font-size:14px;line-height:1.7}
+.lesson-context{margin-bottom:17px;padding:17px;border:1px solid #e4d9f0;border-radius:11px;background:#faf7ff}
+.dialogue-label{margin:13px 0 8px;color:#5935b8;font-size:11px;font-weight:700;letter-spacing:.04em}
+.dialogue-lines{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.dialogue-lines li{display:grid;grid-template-columns:65px minmax(0,1.2fr) minmax(0,1fr) 32px;align-items:center;gap:10px;padding:10px;border:1px solid #ebe4f2;border-radius:8px;background:#fff}
+.dialogue-speaker{color:#665f7b;font-size:10px;font-weight:700}
+.dialogue-phrase{color:#5030a8;font-size:15px;font-weight:700}
+.dialogue-translation{color:#554e68;font-size:12px}
+.can-do-goal{padding:9px 10px;border-left:3px solid #e95162;border-radius:4px;background:#fff4f1;color:#45345f!important;font-size:11px!important;line-height:1.55!important}
+.lesson-card .can-do-goal{min-height:0;margin:-5px 0 13px}
+.goal-reflection{margin:10px 0}
+.goal-check{display:flex;align-items:flex-start;gap:9px;padding:11px;border:1px solid #cfe7d7;border-radius:8px;background:#eff8f1;color:#254d35;font-size:12px;line-height:1.55}
+.goal-check input{flex:0 0 auto;width:17px;height:17px;margin:0;accent-color:#21835b}
+@media(max-width:560px){
+  .review-section{border-radius:18px}
+  .dialogue-lines li{grid-template-columns:1fr 32px;gap:6px 10px}
+  .dialogue-speaker{grid-column:1}
+  .dialogue-phrase{grid-column:1}
+  .dialogue-translation{grid-column:1}
+  .dialogue-lines .word-audio{grid-column:2;grid-row:1/4}
+  .recall-form input,.review-form input{flex-basis:100%;width:100%}
+}

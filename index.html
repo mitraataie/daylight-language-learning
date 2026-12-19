@@ -44,6 +44,14 @@
           </aside>
         </section>
 
+        <section class="section review-section" id="review">
+          <div class="section-heading">
+            <div><p class="kicker">REMEMBER IT FOR REAL</p><h2>Quick recall review</h2></div>
+            <p class="section-aside">Try to remember the phrase before you reveal it. A little review on later days helps it stick.</p>
+          </div>
+          <article class="review-card" id="reviewCard" aria-live="polite"></article>
+        </section>
+
         <section class="section" id="words">
           <div class="section-heading">
             <div><p class="kicker" data-i18n="wordKicker">A WORD TO TAKE WITH YOU</p><h2 data-i18n="todayVocabulary">Today’s vocabulary</h2></div>
@@ -74,8 +82,10 @@
           <div class="lesson-list" id="lessonList"></div>
           <div class="quiz-panel" id="quizPanel" hidden>
             <div class="quiz-heading"><div><p class="kicker" id="quizLabel">LESSON CHECK</p><h3 id="quizQuestion"></h3></div><span class="quiz-count" id="quizCount"></span></div>
+            <div class="lesson-context" id="lessonContext" hidden></div>
             <div class="quiz-options" id="quizOptions"></div>
             <p class="feedback" id="quizFeedback" aria-live="polite"></p>
+            <div class="goal-reflection" id="goalReflection"></div>
             <button class="text-button" id="quizNext" type="button" hidden>Next question →</button>
           </div>
         </section>

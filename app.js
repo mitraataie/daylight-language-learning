@@ -12,6 +12,12 @@ const copy = {
     wordKicker: 'A WORD TO TAKE WITH YOU', todayVocabulary: 'Today’s vocabulary',
     vocabularyNote: 'Learn useful {language} words and phrases with clear English meanings.',
     todayWord: 'TODAY’S WORD', example: 'Example',
+    reviewTitle: 'Quick recall review', reviewShowAnswer: 'Show answer', reviewCheck: 'Check answer',
+    reviewPlaceholder: 'Type the phrase in {language}', reviewCorrect: 'Exactly right. Nice recall!',
+    reviewTry: 'Keep practicing. The answer is shown above.', reviewRemembered: 'I remembered it',
+    reviewAgain: 'Practice again', reviewFinished: 'Great work. Your next spaced review is scheduled.',
+    reviewEmpty: 'No review is due right now. Come back tomorrow, or choose another word to practice.',
+    reviewDue: 'A quick review is ready', reviewCanDo: 'Can-do goal',
     lessonKicker: 'LEARN A LITTLE, USE IT TODAY', openLesson: 'Open lesson and quiz',
     cefrKicker: 'YOUR CEFR LEARNING PATH', cefrTitle: 'Learn Persian step by step',
     cefrAside: 'Pass each lesson quiz to unlock the next step.', levelProgress: '{done} of {total} lessons complete',
@@ -21,7 +27,7 @@ const copy = {
     levelB1: 'Verified lessons are being prepared', comingSoon: 'Coming soon',
     levelOverview: 'Answer every question correctly to pass and save your progress. Later levels are unavailable until more verified lessons are added.',
     lockedLesson: 'Complete the previous lesson to unlock this one.',
-    passMessage: 'Excellent! You passed this lesson and unlocked your next step.',
+    passMessage: 'Excellent! You passed. These phrases are saved for later review.',
     failedMessage: 'You got {score} of {total} correct. You need all answers correct to pass.',
     continuePath: 'Continue learning →', pathComplete: 'You completed all three CEFR levels. Wonderful work!',
     levelProgressLabel: 'LEVEL PROGRESS',
@@ -202,9 +208,30 @@ const words = [
 ];
 
 const courseUnits = [
-  { title: 'Greet someone', detail: 'Learn a greeting and a polite thank-you.', lesson: 'Use these short phrases to greet someone and show thanks.', wordIndexes: [0, 1] },
-  { title: 'Ask for water', detail: 'Make a simple, polite request.', lesson: 'Use this phrase when you would like some water.', wordIndexes: [2] },
-  { title: 'Make an introduction', detail: 'Meet someone and share a name.', lesson: 'Practice these phrases when meeting someone for the first time.', wordIndexes: [3, 4, 5] }
+  {
+    title: 'Greet someone',
+    scenario: 'Meeting someone for the first time.',
+    detail: 'Start a friendly first conversation.',
+    lesson: 'Listen to the exchange, then practice greeting someone and responding warmly.',
+    canDo: 'I can greet someone and respond to a friendly introduction.',
+    wordIndexes: [0, 3]
+  },
+  {
+    title: 'Ask for water',
+    scenario: 'Ordering a drink at a café. Keep “please” in the full request.',
+    detail: 'Make a polite request in a café.',
+    lesson: 'Imagine ordering a drink. Practice the full request, then say thank you.',
+    canDo: 'I can politely ask for water and say thank you.',
+    wordIndexes: [2, 1]
+  },
+  {
+    title: 'Make an introduction',
+    scenario: 'Meeting someone and exchanging names.',
+    detail: 'Ask someone’s name and share yours.',
+    lesson: 'Practice both sides of a first meeting: asking a name and introducing yourself.',
+    canDo: 'I can ask someone’s name and introduce myself.',
+    wordIndexes: [5, 4]
+  }
 ];
 
 function targetPhrase(item, example = false) {
@@ -218,13 +245,19 @@ function createTargetLessons() {
     title: unit.title,
     detail: unit.detail,
     lesson: unit.lesson,
+    scenario: unit.scenario,
+    canDo: unit.canDo,
+    dialogue: unit.wordIndexes.map((wordIndex) => ({
+      phrase: targetPhrase(words[wordIndex], true),
+      english: words[wordIndex].example
+    })),
     questions: unit.wordIndexes.map((wordIndex) => {
       const item = words[wordIndex];
-      const options = [item.word, words[(wordIndex + 2) % words.length].word, words[(wordIndex + 4) % words.length].word];
       return {
-        prompt: `What does “${targetPhrase(item)}” mean in English?`,
-        options,
-        answer: item.word
+        prompt: `Write this phrase in ${targetLanguage === 'es' ? 'Spanish' : 'Persian'}: “${item.example}”`,
+        type: 'recall',
+        wordIndex,
+        answer: targetPhrase(item, true)
       };
     })
   }));
@@ -389,6 +422,14 @@ function progressStorageKey(language = targetLanguage) {
   return `daylight-cefr-completed-${language}`;
 }
 
+function reviewStorageKey(language = targetLanguage) {
+  return `daylight-spaced-review-${language}`;
+}
+
+function goalStorageKey(language = targetLanguage) {
+  return `daylight-can-do-goals-${language}`;
+}
+
 function loadCompletedLessons(language = targetLanguage) {
   try {
     const saved = JSON.parse(localStorage.getItem(progressStorageKey(language)) || '[]');
@@ -398,7 +439,27 @@ function loadCompletedLessons(language = targetLanguage) {
   }
 }
 
+function loadReviewSchedule(language = targetLanguage) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(reviewStorageKey(language)) || '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadCompletedGoals(language = targetLanguage) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(goalStorageKey(language)) || '[]');
+    return new Set(Array.isArray(saved) ? saved.filter((item) => typeof item === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
 let completedLessons = loadCompletedLessons();
+let reviewSchedule = loadReviewSchedule();
+let completedGoals = loadCompletedGoals();
 
 function lessonKey(level, index) {
   return `${level}-${index}`;
@@ -478,9 +539,12 @@ function applyTargetLanguage(language) {
     translation.dir = targetLanguage === 'es' ? 'ltr' : 'rtl';
   });
   completedLessons = loadCompletedLessons(targetLanguage);
+  reviewSchedule = loadReviewSchedule(targetLanguage);
+  completedGoals = loadCompletedGoals(targetLanguage);
   activeLevel = 'A1';
   quizLesson = null;
   document.getElementById('quizPanel').hidden = true;
+  document.getElementById('goalReflection').replaceChildren();
   document.getElementById('listenButton').querySelector('[data-i18n="playPhrase"]').textContent = localeCopy.playPhrase;
   document.getElementById('listenNext').querySelector('[data-i18n="tryAnother"]').textContent = localeCopy.tryAnother;
   document.getElementById('recordButton').querySelector('[data-i18n="recordStart"]').textContent = mediaRecorder?.state === 'recording'
@@ -491,6 +555,7 @@ function applyTargetLanguage(language) {
   else if (!mediaRecorder || mediaRecorder.state !== 'recording') recordStatus.textContent = localeCopy.microphoneInitial;
   localStorage.setItem('daylight-target-language', targetLanguage);
   renderWords();
+  renderReviewCard();
   renderCefrPath();
   renderLessons();
   if (quizLesson !== null) renderCurrentQuizState();
@@ -505,10 +570,30 @@ function renderCurrentQuizState() {
   document.getElementById('quizQuestion').dir = currentLanguage === 'fa' ? 'rtl' : 'ltr';
   if (quizOutcome) {
     document.getElementById('quizQuestion').textContent = quizOutcome === 'passed' ? text('lessonComplete') : text('retryNeeded');
-    document.getElementById('quizCount').textContent = currentLanguage === 'fa' ? 'پایان' : currentLanguage === 'es' ? 'Fin' : 'Done';
+    document.getElementById('quizCount').textContent = 'Done';
     document.getElementById('quizFeedback').textContent = quizOutcome === 'passed'
       ? text('passMessage')
       : text('failedMessage').replace('{score}', quizScore).replace('{total}', lesson.questions.length);
+    const goalReflection = document.getElementById('goalReflection');
+    goalReflection.replaceChildren();
+    if (quizOutcome === 'passed') {
+      const label = document.createElement('label');
+      label.className = 'goal-check';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = completedGoals.has(lessonKey(activeLevel, quizLesson));
+      const goalText = document.createElement('span');
+      goalText.textContent = `${text('reviewCanDo')}: ${lesson.canDo}`;
+      checkbox.addEventListener('change', () => {
+        const key = lessonKey(activeLevel, quizLesson);
+        if (checkbox.checked) completedGoals.add(key);
+        else completedGoals.delete(key);
+        localStorage.setItem(goalStorageKey(), JSON.stringify([...completedGoals]));
+        renderLessons();
+      });
+      label.append(checkbox, goalText);
+      goalReflection.appendChild(label);
+    }
     document.getElementById('quizNext').hidden = false;
     document.getElementById('quizNext').textContent = quizOutcome === 'passed' ? text('continuePath') : text('startQuiz');
     return;
@@ -569,6 +654,117 @@ function speak(text, status = document.getElementById('listenFeedback')) {
   if (status) status.textContent = copy[currentLanguage].audioPlaying;
   synth.speak(utterance);
   return true;
+}
+
+function normalizedRecall(value) {
+  return value
+    .normalize('NFKC')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .toLowerCase()
+    .replace(/[.,!?؟،؛:…“”"'`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function renderReviewCard() {
+  const card = document.getElementById('reviewCard');
+  const now = Date.now();
+  const dueIndexes = words
+    .map((_, index) => index)
+    .filter((index) => !reviewSchedule[index] || Number(reviewSchedule[index].due) <= now);
+  if (!dueIndexes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'review-empty';
+    empty.textContent = text('reviewEmpty');
+    card.replaceChildren(empty);
+    return;
+  }
+
+  const itemIndex = dueIndexes[0];
+  const item = words[itemIndex];
+  const answer = targetPhrase(item, true);
+  const prompt = document.createElement('p');
+  prompt.className = 'review-prompt';
+  prompt.textContent = `How do you say “${item.example}” in ${targetLanguage === 'es' ? 'Spanish' : 'Persian'}?`;
+  const form = document.createElement('form');
+  form.className = 'review-form';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.autocomplete = 'off';
+  input.autocapitalize = 'off';
+  input.spellcheck = false;
+  input.required = true;
+  input.lang = targetLanguage;
+  input.dir = targetLanguage === 'fa' ? 'rtl' : 'ltr';
+  input.setAttribute('aria-label', text('reviewPlaceholder').replace('{language}', targetLanguage === 'es' ? 'Spanish' : 'Persian'));
+  input.placeholder = input.getAttribute('aria-label');
+  const check = document.createElement('button');
+  check.type = 'submit';
+  check.className = 'text-button review-check';
+  check.textContent = text('reviewCheck');
+  form.append(input, check);
+
+  const reveal = document.createElement('button');
+  reveal.type = 'button';
+  reveal.className = 'text-button review-reveal';
+  reveal.textContent = text('reviewShowAnswer');
+  const answerElement = document.createElement('p');
+  answerElement.className = 'review-answer';
+  answerElement.lang = targetLanguage;
+  answerElement.dir = targetLanguage === 'fa' ? 'rtl' : 'ltr';
+  answerElement.hidden = true;
+  answerElement.textContent = answer;
+  const english = document.createElement('p');
+  english.className = 'review-english';
+  english.textContent = `English: ${item.example}`;
+  english.hidden = true;
+  const feedback = document.createElement('p');
+  feedback.className = 'feedback';
+  feedback.setAttribute('aria-live', 'polite');
+  const actions = document.createElement('div');
+  actions.className = 'review-actions';
+  const remembered = document.createElement('button');
+  remembered.type = 'button';
+  remembered.className = 'primary-button';
+  remembered.textContent = text('reviewRemembered');
+  const again = document.createElement('button');
+  again.type = 'button';
+  again.className = 'text-button';
+  again.textContent = text('reviewAgain');
+  actions.append(remembered, again);
+  actions.hidden = true;
+
+  const revealAnswer = () => {
+    answerElement.hidden = false;
+    english.hidden = false;
+  };
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const correct = normalizedRecall(input.value) === normalizedRecall(answer);
+    feedback.textContent = correct ? text('reviewCorrect') : text('reviewTry');
+    revealAnswer();
+    actions.hidden = false;
+  });
+  reveal.addEventListener('click', () => {
+    revealAnswer();
+    feedback.textContent = text('reviewTry');
+    actions.hidden = false;
+  });
+  const saveRating = (recalled) => {
+    const previousStep = Number(reviewSchedule[itemIndex]?.step || 0);
+    const nextStep = recalled ? Math.min(previousStep + 1, 3) : 0;
+    const delay = recalled ? [1, 3, 7, 14][Math.min(previousStep, 3)] : 10 / 1440;
+    reviewSchedule[itemIndex] = { step: nextStep, due: Date.now() + delay * 86400000 };
+    localStorage.setItem(reviewStorageKey(), JSON.stringify(reviewSchedule));
+    feedback.textContent = recalled ? text('reviewFinished') : text('reviewAgain');
+    window.setTimeout(renderReviewCard, 650);
+  };
+  remembered.addEventListener('click', () => saveRating(true));
+  again.addEventListener('click', () => saveRating(false));
+  card.replaceChildren(prompt, form, reveal, answerElement, english, feedback, actions);
 }
 
 function renderWords() {
@@ -701,6 +897,9 @@ function renderLessons() {
     title.textContent = localized(lesson, 'title');
     const detail = document.createElement('p');
     detail.textContent = localized(lesson, 'detail');
+    const goal = document.createElement('p');
+    goal.className = 'can-do-goal';
+    goal.textContent = `${text('reviewCanDo')}: ${lesson.canDo}${completedGoals.has(lessonKey(activeLevel, index)) ? ' ✓' : ''}`;
     const status = document.createElement('span');
     status.className = 'lesson-status';
     status.textContent = complete ? `✓ ${text('completed')}` : unlocked ? text('available') : `🔒 ${text('locked')}`;
@@ -710,7 +909,7 @@ function renderLessons() {
     start.disabled = !unlocked;
     start.textContent = `${complete ? text('completed') : text('openLesson')} →`;
     start.addEventListener('click', () => startLesson(index));
-    card.append(number, title, detail, status, start);
+    card.append(number, title, detail, goal, status, start);
     list.appendChild(card);
   });
 }
@@ -728,14 +927,54 @@ function startLesson(index) {
   const lesson = lessonsForLevel()[index];
   document.getElementById('quizLabel').textContent = `${text('lessonCheck')} · ${copy[currentLanguage].levelNames[activeLevel]} · ${localized(lesson, 'title').toUpperCase()}`;
   document.getElementById('quizQuestion').textContent = localized(lesson, 'lesson');
-  document.getElementById('quizQuestion').dir = currentLanguage === 'fa' ? 'rtl' : 'ltr';
+  document.getElementById('quizQuestion').dir = 'ltr';
+  document.getElementById('quizQuestion').lang = 'en';
   document.getElementById('quizCount').textContent = text('lesson');
   document.getElementById('quizOptions').replaceChildren();
   document.getElementById('quizFeedback').textContent = '';
+  document.getElementById('goalReflection').replaceChildren();
+  renderLessonContext(lesson);
   document.getElementById('quizNext').hidden = false;
   document.getElementById('quizNext').textContent = `${text('startQuiz')} →`;
   document.getElementById('quizNext').onclick = renderQuizQuestion;
   panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderLessonContext(lesson) {
+  const context = document.getElementById('lessonContext');
+  context.replaceChildren();
+  const goal = document.createElement('p');
+  goal.className = 'can-do-goal';
+  goal.textContent = `${text('reviewCanDo')}: ${lesson.canDo}`;
+  const title = document.createElement('p');
+  title.className = 'dialogue-label';
+  title.textContent = `Everyday conversation · ${lesson.scenario}`;
+  const dialogue = document.createElement('ol');
+  dialogue.className = 'dialogue-lines';
+  lesson.dialogue.forEach((line, index) => {
+    const row = document.createElement('li');
+    const speaker = document.createElement('span');
+    speaker.className = 'dialogue-speaker';
+    speaker.textContent = `Person ${index === 0 ? 'A' : 'B'}`;
+    const phrase = document.createElement('span');
+    phrase.className = 'dialogue-phrase';
+    phrase.textContent = line.phrase;
+    phrase.lang = targetLanguage;
+    phrase.dir = targetLanguage === 'fa' ? 'rtl' : 'ltr';
+    const translation = document.createElement('span');
+    translation.className = 'dialogue-translation';
+    translation.textContent = line.english;
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'word-audio';
+    play.textContent = '◖';
+    play.setAttribute('aria-label', `Hear ${targetLanguage === 'es' ? 'Spanish' : 'Persian'}: ${line.phrase}`);
+    play.addEventListener('click', () => speak(line.phrase, document.getElementById('speakFeedback')));
+    row.append(speaker, phrase, translation, play);
+    dialogue.appendChild(row);
+  });
+  context.append(goal, title, dialogue);
+  context.hidden = false;
 }
 
 function renderQuizQuestion() {
@@ -749,38 +988,69 @@ function renderQuizQuestion() {
   quizAnswerCorrect = null;
   const question = lesson.questions[quizIndex];
   document.getElementById('quizQuestion').textContent = localized(question, 'prompt');
-  document.getElementById('quizQuestion').dir = currentLanguage === 'fa' ? 'rtl' : 'ltr';
-  document.getElementById('quizCount').textContent = currentLanguage === 'fa'
-    ? `${new Intl.NumberFormat('fa-IR').format(quizIndex + 1)} / ${new Intl.NumberFormat('fa-IR').format(lesson.questions.length)}`
-    : currentLanguage === 'es'
-      ? `${new Intl.NumberFormat('es-ES').format(quizIndex + 1)} / ${lesson.questions.length}`
-      : `${quizIndex + 1} / ${lesson.questions.length}`;
+  document.getElementById('quizQuestion').dir = 'ltr';
+  document.getElementById('quizQuestion').lang = 'en';
+  document.getElementById('quizCount').textContent = `${quizIndex + 1} / ${lesson.questions.length}`;
   document.getElementById('quizFeedback').textContent = '';
   document.getElementById('quizNext').hidden = true;
   const options = document.getElementById('quizOptions');
   options.replaceChildren();
+  if (question.type === 'recall') {
+    const form = document.createElement('form');
+    form.className = 'recall-form';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.required = true;
+    input.autocomplete = 'off';
+    input.autocapitalize = 'off';
+    input.spellcheck = false;
+    input.lang = targetLanguage;
+    input.dir = targetLanguage === 'fa' ? 'rtl' : 'ltr';
+    input.placeholder = `Write in ${targetLanguage === 'es' ? 'Spanish' : 'Persian'}…`;
+    input.setAttribute('aria-label', input.placeholder);
+    const submit = document.createElement('button');
+    submit.type = 'submit';
+    submit.className = 'primary-button';
+    submit.textContent = text('reviewCheck');
+    form.append(input, submit);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitQuizAnswer(input.value, question, lesson);
+      input.disabled = true;
+      submit.disabled = true;
+    });
+    options.appendChild(form);
+    input.focus();
+    document.getElementById('quizNext').onclick = renderQuizQuestion;
+    return;
+  }
   question.options.forEach((option) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = option;
-    button.addEventListener('click', () => {
-      if (quizLocked) return;
-      quizLocked = true;
-      const correct = option === question.answer;
-      quizAnswerCorrect = correct;
-      if (correct) quizScore += 1;
-      options.querySelectorAll('button').forEach((choice) => {
-        choice.disabled = true;
-        if (choice.textContent === question.answer) choice.classList.add('correct');
-      });
-      if (!correct) button.classList.add('wrong');
-      document.getElementById('quizFeedback').textContent = correct ? text('correctFeedback') : text('wrongFeedback').replace('{answer}', question.answer);
-      document.getElementById('quizNext').hidden = false;
-      document.getElementById('quizNext').textContent = quizIndex === questionCount(lesson) - 1 ? `${text('finishLesson')} ✓` : `${text('nextQuestion')} →`;
-    });
+    button.addEventListener('click', () => submitQuizAnswer(option, question, lesson, button));
     options.appendChild(button);
   });
   document.getElementById('quizNext').onclick = renderQuizQuestion;
+}
+
+function submitQuizAnswer(value, question, lesson, selectedButton = null) {
+  if (quizLocked) return;
+  quizLocked = true;
+  const correct = normalizedRecall(value) === normalizedRecall(question.answer);
+  quizAnswerCorrect = correct;
+  if (correct) quizScore += 1;
+  document.querySelectorAll('#quizOptions button').forEach((choice) => {
+    choice.disabled = true;
+    if (choice.textContent === question.answer) choice.classList.add('correct');
+  });
+  if (!correct && selectedButton) selectedButton.classList.add('wrong');
+  document.getElementById('quizFeedback').textContent = correct
+    ? text('correctFeedback')
+    : text('wrongFeedback').replace('{answer}', question.answer);
+  document.getElementById('quizNext').hidden = false;
+  document.getElementById('quizNext').textContent =
+    quizIndex === questionCount(lesson) - 1 ? `${text('finishLesson')} ✓` : `${text('nextQuestion')} →`;
 }
 
 function finishQuiz(lesson) {
@@ -788,6 +1058,14 @@ function finishQuiz(lesson) {
   if (quizOutcome === 'passed') {
     completedLessons.add(lessonKey(activeLevel, quizLesson));
     localStorage.setItem(progressStorageKey(), JSON.stringify([...completedLessons]));
+    lesson.questions.forEach((question) => {
+      const previousStep = Number(reviewSchedule[question.wordIndex]?.step || 0);
+      const nextStep = Math.min(previousStep + 1, 3);
+      const delayDays = [1, 3, 7, 14][Math.min(previousStep, 3)];
+      reviewSchedule[question.wordIndex] = { step: nextStep, due: Date.now() + delayDays * 86400000 };
+    });
+    localStorage.setItem(reviewStorageKey(), JSON.stringify(reviewSchedule));
+    renderReviewCard();
     renderCefrPath();
     renderLessons();
   }
